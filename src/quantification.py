@@ -96,6 +96,39 @@ class SolarQuantifier:
         
         total_area = sum(individual_areas)
         return total_area, individual_areas
+
+    def estimate_panel_area_from_masks(self, masks: List[np.ndarray], 
+                                     confidences: List[float]) -> Tuple[float, List[float]]:
+        """
+        Estimate total panel area from pixel-perfect segmentation masks.
+        
+        Args:
+            masks: List of boolean or binary masks [2D arrays], where True/1 indicates panel pixel
+            confidences: Confidence scores for each mask
+            
+        Returns:
+            Tuple of (total_area_sqm, individual_areas_sqm)
+        """
+        if not masks:
+            return 0.0, []
+        
+        individual_areas = []
+        
+        for mask, confidence in zip(masks, confidences):
+            # Calculate raw pixel count for this specific mask
+            area_pixels = np.sum(mask > 0)
+            
+            # Convert to square meters
+            area_sqm = area_pixels * (self.meters_per_pixel ** 2)
+            
+            # Apply confidence weighting (optional, depending on mask quality)
+            weighted_area = area_sqm * confidence
+            
+            if weighted_area >= self.min_panel_area_sqm:
+                individual_areas.append(weighted_area)
+        
+        total_area = sum(individual_areas)
+        return total_area, individual_areas
     
     def validate_panel_estimates(self, panel_count: int, 
                                total_area_sqm: float,
@@ -164,6 +197,7 @@ class SolarQuantifier:
         """
         # Extract detection data
         boxes = detection_results.get('boxes', [])
+        masks = detection_results.get('masks', [])
         confidences = detection_results.get('confidences', [])
         image_shape = detection_results.get('image_shape')
         
@@ -185,9 +219,14 @@ class SolarQuantifier:
             )
         
         # Estimate areas
-        total_area, individual_areas = self.estimate_panel_area_from_boxes(
-            boxes, confidences, image_shape
-        )
+        if len(masks) > 0:
+            total_area, individual_areas = self.estimate_panel_area_from_masks(
+                masks, confidences
+            )
+        else:
+            total_area, individual_areas = self.estimate_panel_area_from_boxes(
+                boxes, confidences, image_shape
+            )
         
         # Calculate capacity
         capacity_kw = self.calculate_capacity_kw(total_area)

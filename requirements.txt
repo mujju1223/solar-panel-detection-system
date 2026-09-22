@@ -30,3 +30,6 @@ click>=8.1.0
 # Production-ready: Satellite image verification (optional)
 requests>=2.31.0  # For satellite API calls
 scikit-image>=0.21.0  # For SSIM image comparison
+
+# Data collection pipeline (src/data_collection.py)
+roboflow>=1.1.0  # Download public datasets from Roboflow Universe

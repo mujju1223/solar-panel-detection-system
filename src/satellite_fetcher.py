@@ -1,20 +1,32 @@
 """
-Satellite/Map image fetching module for production-ready verification.
-Fetches satellite images from various providers using coordinates.
+Satellite imagery fetching module.
+
+Providers:
+- ESRI World Imagery
+- Google Maps
+- Mapbox
+- OpenStreetMap
+
+The ESRI implementation:
+- Uses cached World Imagery tiles
+- Rejects "Map data not yet available" tiles
+- Tries multiple zoom levels
+- Downloads a 5x5 tile grid
+- Returns a NumPy array compatible with app.py
 """
 
-import requests
-import numpy as np
-from PIL import Image
 import io
-from typing import Optional, Dict, Tuple
-from pathlib import Path
+import math
 import os
 from enum import Enum
+from typing import Dict, Optional, Tuple
+
+import numpy as np
+import requests
+from PIL import Image
 
 
 class SatelliteProvider(Enum):
-    """Supported satellite/map image providers."""
     ESRI = "esri"
     GOOGLE_MAPS = "google_maps"
     MAPBOX = "mapbox"
@@ -23,286 +35,812 @@ class SatelliteProvider(Enum):
 
 
 class SatelliteImageFetcher:
-    """Fetches satellite/map images from various providers."""
-    
-    def __init__(self, provider: SatelliteProvider = SatelliteProvider.GOOGLE_MAPS,
-                 api_key: Optional[str] = None,
-                 cache_dir: Optional[str] = None):
-        """
-        Initialize satellite image fetcher.
-        
-        Args:
-            provider: Satellite/map provider to use
-            api_key: API key for the provider (or from env var)
-            cache_dir: Directory to cache fetched images
-        """
+    """Fetch satellite/map imagery from supported providers."""
+
+    def __init__(
+        self,
+        provider: SatelliteProvider = SatelliteProvider.ESRI,
+        api_key: Optional[str] = None
+    ):
         self.provider = provider
-        self.api_key = api_key or self._get_api_key_from_env()
-        self.cache_dir = Path(cache_dir) if cache_dir else None
-        
-        if self.cache_dir:
-            self.cache_dir.mkdir(parents=True, exist_ok=True)
-    
-    def _get_api_key_from_env(self) -> Optional[str]:
-        """Get API key from environment variable."""
-        env_var_map = {
-            SatelliteProvider.GOOGLE_MAPS: "GOOGLE_MAPS_API_KEY",
-            SatelliteProvider.MAPBOX: "MAPBOX_API_KEY",
-            SatelliteProvider.OPENSTREETMAP: None,  # No API key needed
-            SatelliteProvider.PLANET: "PLANET_API_KEY"
-        }
-        
-        env_var = env_var_map.get(self.provider)
-        if env_var:
-            return os.getenv(env_var)
-        return None
-    
-    def fetch_image(self, lat: float, lon: float, 
-                   zoom: int = 20,
-                   width: int = 640,
-                   height: int = 640,
-                   use_cache: bool = True) -> Tuple[np.ndarray, Dict]:
-        """
-        Fetch satellite image at given coordinates.
-        
-        Args:
-            lat: Latitude
-            lon: Longitude
-            zoom: Zoom level (1-20, higher = more detail)
-            width: Image width in pixels
-            height: Image height in pixels
-            use_cache: Whether to use cached images if available
-            
-        Returns:
-            Tuple of (image_array, metadata_dict)
-        """
-        # Check cache first
-        if use_cache and self.cache_dir:
-            cache_path = self._get_cache_path(lat, lon, zoom, width, height)
-            if cache_path.exists():
-                img = Image.open(cache_path)
-                return np.array(img), {"source": "cache", "cache_path": str(cache_path)}
-        
-        # Fetch from provider
+        self.api_key = api_key
+
+        self.session = requests.Session()
+
+        self.session.headers.update({
+            "User-Agent": (
+                "Mozilla/5.0 "
+                "(Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 "
+                "(KHTML, like Gecko) "
+                "Chrome/153.0 Safari/537.36"
+            )
+        })
+
+    # ============================================================
+    # MAIN FETCH METHOD
+    # ============================================================
+
+    def fetch_image(
+        self,
+        lat: float,
+        lon: float,
+        zoom: int = 19,
+        width: int = 1024,
+        height: int = 1024
+    ) -> Tuple[np.ndarray, Dict]:
+
         if self.provider == SatelliteProvider.ESRI:
-            image_array, metadata = self._fetch_esri(lat, lon, zoom, width, height)
+
+            return self._fetch_esri(
+                lat=lat,
+                lon=lon,
+                zoom=zoom,
+                width=width,
+                height=height
+            )
+
         elif self.provider == SatelliteProvider.GOOGLE_MAPS:
-            image_array, metadata = self._fetch_google_maps(lat, lon, zoom, width, height)
+
+            return self._fetch_google_maps(
+                lat=lat,
+                lon=lon,
+                zoom=zoom,
+                width=width,
+                height=height
+            )
+
         elif self.provider == SatelliteProvider.MAPBOX:
-            image_array, metadata = self._fetch_mapbox(lat, lon, zoom, width, height)
+
+            return self._fetch_mapbox(
+                lat=lat,
+                lon=lon,
+                zoom=zoom,
+                width=width,
+                height=height
+            )
+
         elif self.provider == SatelliteProvider.OPENSTREETMAP:
-            image_array, metadata = self._fetch_openstreetmap(lat, lon, zoom, width, height)
-        elif self.provider == SatelliteProvider.PLANET:
-            image_array, metadata = self._fetch_planet(lat, lon, zoom, width, height)
+
+            return self._fetch_openstreetmap(
+                lat=lat,
+                lon=lon,
+                zoom=zoom,
+                width=width,
+                height=height
+            )
+
         else:
-            raise ValueError(f"Unsupported provider: {self.provider}")
-        
-        # Cache the image
-        if use_cache and self.cache_dir:
-            cache_path = self._get_cache_path(lat, lon, zoom, width, height)
-            Image.fromarray(image_array).save(cache_path)
-            metadata["cache_path"] = str(cache_path)
-        
-        return image_array, metadata
-    
-    def _fetch_google_maps(self, lat: float, lon: float, 
-                         zoom: int, width: int, height: int) -> Tuple[np.ndarray, Dict]:
+
+            raise ValueError(
+                f"Unsupported satellite provider: {self.provider}"
+            )
+
+    # ============================================================
+    # LAT/LON -> TILE COORDINATES
+    # ============================================================
+
+    def _latlon_to_tile(
+        self,
+        lat: float,
+        lon: float,
+        zoom: int
+    ) -> Tuple[int, int]:
+
+        lat = max(
+            -85.05112878,
+            min(85.05112878, lat)
+        )
+
+        lat_rad = math.radians(lat)
+
+        n = 2 ** zoom
+
+        x = int(
+            (lon + 180.0)
+            / 360.0
+            * n
+        )
+
+        y = int(
+            (
+                1.0
+                - math.asinh(
+                    math.tan(lat_rad)
+                ) / math.pi
+            )
+            / 2.0
+            * n
+        )
+
+        return x, y
+
+    # ============================================================
+    # VALIDATE ESRI TILE
+    # ============================================================
+
+    def _tile_is_valid(
+        self,
+        image_bytes: bytes
+    ) -> bool:
+
         """
-        Fetch image from Google Maps Static API.
-        
-        API Documentation: https://developers.google.com/maps/documentation/maps-static
+        Check whether an ESRI tile contains actual imagery.
+
+        ESRI can return HTTP 200 with a placeholder image:
+        "Map data not yet available".
         """
+
+        # --------------------------------------------------------
+        # Check raw response
+        # --------------------------------------------------------
+
+        raw = image_bytes.lower()
+
+        if b"map data not yet available" in raw:
+            return False
+
+        # Very small responses are usually errors.
+        if len(image_bytes) < 1000:
+            return False
+
+        # --------------------------------------------------------
+        # Decode image
+        # --------------------------------------------------------
+
+        try:
+
+            image = Image.open(
+                io.BytesIO(image_bytes)
+            ).convert("RGB")
+
+            image_array = np.asarray(image)
+
+        except Exception:
+
+            return False
+
+        # --------------------------------------------------------
+        # Check dimensions
+        # --------------------------------------------------------
+
+        if image_array.size == 0:
+            return False
+
+        img_height, img_width = image_array.shape[:2]
+
+        if img_width < 100 or img_height < 100:
+            return False
+
+        # --------------------------------------------------------
+        # Check image variation
+        # --------------------------------------------------------
+
+        std = float(
+            image_array.std()
+        )
+
+        if std < 8:
+            return False
+
+        # --------------------------------------------------------
+        # Detect gray placeholder
+        # --------------------------------------------------------
+
+        r = image_array[:, :, 0].astype(np.float32)
+        g = image_array[:, :, 1].astype(np.float32)
+        b = image_array[:, :, 2].astype(np.float32)
+
+        rg = float(
+            np.mean(np.abs(r - g))
+        )
+
+        gb = float(
+            np.mean(np.abs(g - b))
+        )
+
+        rb = float(
+            np.mean(np.abs(r - b))
+        )
+
+        channel_difference = (
+            rg + gb + rb
+        ) / 3.0
+
+        if (
+            std < 20
+            and channel_difference < 2
+        ):
+            return False
+
+        return True
+
+    # ============================================================
+    # DOWNLOAD ONE ESRI TILE
+    # ============================================================
+
+    def _download_esri_tile(
+        self,
+        x: int,
+        y: int,
+        zoom: int
+    ) -> Optional[Image.Image]:
+
+        url = (
+            "https://services.arcgisonline.com/"
+            "ArcGIS/rest/services/"
+            "World_Imagery/"
+            f"MapServer/tile/{zoom}/{y}/{x}"
+        )
+
+        try:
+
+            response = self.session.get(
+                url,
+                timeout=30
+            )
+
+            if response.status_code != 200:
+
+                return None
+
+            if not self._tile_is_valid(
+                response.content
+            ):
+
+                return None
+
+            image = Image.open(
+                io.BytesIO(
+                    response.content
+                )
+            ).convert("RGB")
+
+            return image
+
+        except Exception as exc:
+
+            print(
+                f"Tile download failed "
+                f"({zoom}/{y}/{x}): {exc}"
+            )
+
+            return None
+
+    # ============================================================
+    # ESRI WORLD IMAGERY
+    # ============================================================
+
+    def _fetch_esri(
+        self,
+        lat: float,
+        lon: float,
+        zoom: int,
+        width: int,
+        height: int
+    ) -> Tuple[np.ndarray, Dict]:
+
+        """
+        Fetch ESRI World Imagery around a coordinate.
+
+        A 5x5 tile grid is used so a 1024x1024 image can be
+        cropped safely without black borders.
+        """
+
+        # Try highest detail first.
+        zoom_levels = [
+            20,
+            19,
+            18,
+            17,
+            16,
+            15
+        ]
+
+        for current_zoom in zoom_levels:
+
+            print(
+                f"Trying ESRI imagery at zoom "
+                f"{current_zoom}..."
+            )
+
+            # ----------------------------------------------------
+            # Find center tile
+            # ----------------------------------------------------
+
+            center_x, center_y = (
+                self._latlon_to_tile(
+                    lat,
+                    lon,
+                    current_zoom
+                )
+            )
+
+            tiles = {}
+
+            valid_count = 0
+
+            # ----------------------------------------------------
+            # Download 5x5 grid
+            #
+            # Coordinates:
+            #
+            # (-2,-2) ... (2,-2)
+            # (-2,-1) ... (2,-1)
+            # (-2, 0) ... (2, 0)
+            # (-2, 1) ... (2, 1)
+            # (-2, 2) ... (2,2)
+            # ----------------------------------------------------
+
+            for dy in range(-2, 3):
+
+                for dx in range(-2, 3):
+
+                    tile_x = (
+                        center_x + dx
+                    )
+
+                    tile_y = (
+                        center_y + dy
+                    )
+
+                    tile = self._download_esri_tile(
+                        tile_x,
+                        tile_y,
+                        current_zoom
+                    )
+
+                    if tile is not None:
+
+                        tiles[(dx, dy)] = tile
+
+                        valid_count += 1
+
+            print(
+                f"Valid ESRI tiles at zoom "
+                f"{current_zoom}: "
+                f"{valid_count}/25"
+            )
+
+            # ----------------------------------------------------
+            # Center tile must exist
+            # ----------------------------------------------------
+
+            if (0, 0) not in tiles:
+
+                print(
+                    "Center ESRI tile is unavailable "
+                    f"at zoom {current_zoom}"
+                )
+
+                continue
+
+            # ----------------------------------------------------
+            # Need enough surrounding imagery
+            # ----------------------------------------------------
+
+            if valid_count < 13:
+
+                print(
+                    "Not enough valid ESRI tiles "
+                    f"at zoom {current_zoom}"
+                )
+
+                continue
+
+            # ----------------------------------------------------
+            # Create 1280 x 1280 canvas
+            #
+            # 5 tiles * 256 = 1280
+            # ----------------------------------------------------
+
+            tile_size = 256
+
+            canvas_size = (
+                tile_size * 5
+            )
+
+            canvas = Image.new(
+                "RGB",
+                (
+                    canvas_size,
+                    canvas_size
+                ),
+                (128, 128, 128)
+            )
+
+            # ----------------------------------------------------
+            # Paste tiles
+            # ----------------------------------------------------
+
+            for (dx, dy), tile in tiles.items():
+
+                canvas_x = (
+                    (dx + 2)
+                    * tile_size
+                )
+
+                canvas_y = (
+                    (dy + 2)
+                    * tile_size
+                )
+
+                canvas.paste(
+                    tile,
+                    (
+                        canvas_x,
+                        canvas_y
+                    )
+                )
+
+            # ----------------------------------------------------
+            # Calculate exact coordinate pixel
+            # ----------------------------------------------------
+
+            lat_clamped = max(
+                -85.05112878,
+                min(85.05112878, lat)
+            )
+
+            lat_rad = math.radians(
+                lat_clamped
+            )
+
+            n = 2 ** current_zoom
+
+            exact_tile_x = (
+                (lon + 180.0)
+                / 360.0
+                * n
+            )
+
+            exact_tile_y = (
+                (
+                    1.0
+                    - math.asinh(
+                        math.tan(lat_rad)
+                    ) / math.pi
+                )
+                / 2.0
+                * n
+            )
+
+            # ----------------------------------------------------
+            # Convert coordinate to pixel position
+            # ----------------------------------------------------
+
+            pixel_x = int(
+                (
+                    exact_tile_x
+                    - center_x
+                    + 2
+                )
+                * tile_size
+            )
+
+            pixel_y = int(
+                (
+                    exact_tile_y
+                    - center_y
+                    + 2
+                )
+                * tile_size
+            )
+
+            # ----------------------------------------------------
+            # Crop requested image
+            # ----------------------------------------------------
+
+            left = (
+                pixel_x
+                - width // 2
+            )
+
+            top = (
+                pixel_y
+                - height // 2
+            )
+
+            # Make sure crop fits inside canvas.
+            left = max(
+                0,
+                min(
+                    left,
+                    canvas.width - width
+                )
+            )
+
+            top = max(
+                0,
+                min(
+                    top,
+                    canvas.height - height
+                )
+            )
+
+            right = (
+                left + width
+            )
+
+            bottom = (
+                top + height
+            )
+
+            result = canvas.crop(
+                (
+                    left,
+                    top,
+                    right,
+                    bottom
+                )
+            )
+
+            # ----------------------------------------------------
+            # Final image validation
+            # ----------------------------------------------------
+
+            result_array = np.asarray(
+                result
+            )
+
+            result_std = float(
+                result_array.std()
+            )
+
+            if result_std < 8:
+
+                print(
+                    "Resulting image is too uniform. "
+                    "Trying another zoom..."
+                )
+
+                continue
+
+            # ----------------------------------------------------
+            # SUCCESS
+            # ----------------------------------------------------
+
+            print(
+                "✓ Valid ESRI satellite imagery "
+                f"found at zoom {current_zoom}"
+            )
+
+            metadata = {
+                "provider": "esri",
+                "zoom": current_zoom,
+                "center_lat": lat,
+                "center_lon": lon,
+                "width": width,
+                "height": height,
+                "valid_tiles": valid_count,
+                "source": "ArcGIS World Imagery"
+            }
+
+            # IMPORTANT:
+            # Return NumPy array because app.py uses:
+            #
+            # Image.fromarray(img_array)
+            #
+            return np.asarray(
+                result
+            ), metadata
+
+        # --------------------------------------------------------
+        # No imagery found
+        # --------------------------------------------------------
+
+        raise RuntimeError(
+            "ESRI World Imagery is unavailable "
+            "at this coordinate for the tested "
+            "zoom levels."
+        )
+
+    # ============================================================
+    # GOOGLE MAPS
+    # ============================================================
+
+    def _fetch_google_maps(
+        self,
+        lat: float,
+        lon: float,
+        zoom: int,
+        width: int,
+        height: int
+    ) -> Tuple[np.ndarray, Dict]:
+
         if not self.api_key:
-            raise ValueError("Google Maps API key required. Set GOOGLE_MAPS_API_KEY env var.")
-        
-        # Google Maps Static API endpoint
-        url = "https://maps.googleapis.com/maps/api/staticmap"
-        
+
+            raise RuntimeError(
+                "Google Maps API key is required."
+            )
+
+        url = (
+            "https://maps.googleapis.com/"
+            "maps/api/staticmap"
+        )
+
         params = {
             "center": f"{lat},{lon}",
             "zoom": zoom,
             "size": f"{width}x{height}",
-            "maptype": "satellite",  # Use satellite imagery
+            "maptype": "satellite",
             "key": self.api_key
         }
-        
-        response = requests.get(url, params=params)
+
+        response = self.session.get(
+            url,
+            params=params,
+            timeout=30
+        )
+
         response.raise_for_status()
-        
-        # Convert to numpy array
-        img = Image.open(io.BytesIO(response.content))
-        image_array = np.array(img)
-        
+
+        image = Image.open(
+            io.BytesIO(
+                response.content
+            )
+        ).convert("RGB")
+
+        image_array = np.asarray(
+            image
+        )
+
         metadata = {
-            "source": "Google Maps",
             "provider": "google_maps",
             "zoom": zoom,
+            "center_lat": lat,
+            "center_lon": lon,
             "width": width,
-            "height": height,
-            "coordinates": {"lat": lat, "lon": lon}
+            "height": height
         }
-        
+
         return image_array, metadata
-    
-    def _fetch_mapbox(self, lat: float, lon: float,
-                     zoom: int, width: int, height: int) -> Tuple[np.ndarray, Dict]:
-        """
-        Fetch image from Mapbox Static Images API.
-        
-        API Documentation: https://docs.mapbox.com/api/maps/static-images/
-        """
+
+    # ============================================================
+    # MAPBOX
+    # ============================================================
+
+    def _fetch_mapbox(
+        self,
+        lat: float,
+        lon: float,
+        zoom: int,
+        width: int,
+        height: int
+    ) -> Tuple[np.ndarray, Dict]:
+
         if not self.api_key:
-            raise ValueError("Mapbox API key required. Set MAPBOX_API_KEY env var.")
-        
-        # Mapbox uses style ID and overlay format
-        # Format: mapbox.satellite/{lon},{lat},{zoom}/{width}x{height}
-        url = f"https://api.mapbox.com/styles/v1/mapbox/satellite-v9/static/{lon},{lat},{zoom}/{width}x{height}"
-        
+
+            raise RuntimeError(
+                "Mapbox API key is required."
+            )
+
+        url = (
+            "https://api.mapbox.com/styles/v1/"
+            "mapbox/satellite-v9/static/"
+            f"{lon},{lat},{zoom}/"
+            f"{width}x{height}"
+        )
+
         params = {
             "access_token": self.api_key
         }
-        
-        response = requests.get(url, params=params)
+
+        response = self.session.get(
+            url,
+            params=params,
+            timeout=30
+        )
+
         response.raise_for_status()
-        
-        img = Image.open(io.BytesIO(response.content))
-        image_array = np.array(img)
-        
+
+        image = Image.open(
+            io.BytesIO(
+                response.content
+            )
+        ).convert("RGB")
+
+        image_array = np.asarray(
+            image
+        )
+
         metadata = {
-            "source": "Mapbox",
             "provider": "mapbox",
             "zoom": zoom,
+            "center_lat": lat,
+            "center_lon": lon,
             "width": width,
-            "height": height,
-            "coordinates": {"lat": lat, "lon": lon}
+            "height": height
         }
-        
+
         return image_array, metadata
-    
-    def _fetch_esri(self, lat: float, lon: float,
-                   zoom: int, width: int, height: int) -> Tuple[np.ndarray, Dict]:
-        """
-        Fetch image from ESRI ArcGIS World Imagery service.
-        Completely FREE - no API key, no signup, no credit card required.
-        
-        Service: https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer
-        """
-        import math
-        
-        # Convert lat/lon to tile coordinates
-        n = 2.0 ** zoom
-        tile_x = int((lon + 180.0) / 360.0 * n)
-        tile_y = int((1.0 - math.log(math.tan(math.radians(lat)) + 1.0 / math.cos(math.radians(lat))) / math.pi) / 2.0 * n)
-        
-        # ESRI World Imagery tile service endpoint
-        url = f"https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{zoom}/{tile_y}/{tile_x}"
-        
-        # No authentication needed - ESRI provides this as a free public service
-        response = requests.get(url, headers={"User-Agent": "SolarPanelDetection/1.0"})
+
+    # ============================================================
+    # OPENSTREETMAP
+    # ============================================================
+
+    def _fetch_openstreetmap(
+        self,
+        lat: float,
+        lon: float,
+        zoom: int,
+        width: int,
+        height: int
+    ) -> Tuple[np.ndarray, Dict]:
+
+        x, y = self._latlon_to_tile(
+            lat,
+            lon,
+            zoom
+        )
+
+        url = (
+            "https://tile.openstreetmap.org/"
+            f"{zoom}/{x}/{y}.png"
+        )
+
+        response = self.session.get(
+            url,
+            timeout=30
+        )
+
         response.raise_for_status()
-        
-        # Convert to numpy array
-        img = Image.open(io.BytesIO(response.content))
-        
-        # Resize to requested dimensions (ESRI tiles are 256x256)
-        img = img.resize((width, height), Image.Resampling.LANCZOS)
-        image_array = np.array(img)
-        
+
+        image = Image.open(
+            io.BytesIO(
+                response.content
+            )
+        ).convert("RGB")
+
+        image = image.resize(
+            (width, height),
+            Image.Resampling.LANCZOS
+        )
+
+        image_array = np.asarray(
+            image
+        )
+
         metadata = {
-            "source": "ESRI ArcGIS World Imagery",
-            "provider": "esri",
-            "zoom": zoom,
-            "width": width,
-            "height": height,
-            "coordinates": {"lat": lat, "lon": lon},
-            "tile": {"x": tile_x, "y": tile_y}
-        }
-        
-        return image_array, metadata
-    
-    def _fetch_openstreetmap(self, lat: float, lon: float,
-                           zoom: int, width: int, height: int) -> Tuple[np.ndarray, Dict]:
-        """
-        Fetch image from OpenStreetMap (free, no API key needed).
-        Note: Lower quality than paid providers.
-        """
-        # OpenStreetMap tile server
-        # Convert lat/lon to tile coordinates
-        import math
-        
-        n = 2.0 ** zoom
-        tile_x = int((lon + 180.0) / 360.0 * n)
-        tile_y = int((1.0 - math.log(math.tan(math.radians(lat)) + 
-                                   1.0 / math.cos(math.radians(lat))) / math.pi) / 2.0 * n)
-        
-        # Fetch tile (this is simplified - full implementation would fetch multiple tiles)
-        url = f"https://tile.openstreetmap.org/{zoom}/{tile_x}/{tile_y}.png"
-        
-        response = requests.get(url, headers={"User-Agent": "SolarPanelDetection/1.0"})
-        response.raise_for_status()
-        
-        img = Image.open(io.BytesIO(response.content))
-        # Resize to requested dimensions
-        img = img.resize((width, height), Image.Resampling.LANCZOS)
-        image_array = np.array(img)
-        
-        metadata = {
-            "source": "OpenStreetMap",
             "provider": "openstreetmap",
             "zoom": zoom,
+            "center_lat": lat,
+            "center_lon": lon,
             "width": width,
-            "height": height,
-            "coordinates": {"lat": lat, "lon": lon}
+            "height": height
         }
-        
+
         return image_array, metadata
-    
-    def _fetch_planet(self, lat: float, lon: float,
-                     zoom: int, width: int, height: int) -> Tuple[np.ndarray, Dict]:
-        """
-        Fetch image from Planet Labs API (high quality, paid).
-        
-        API Documentation: https://developers.planet.com/
-        """
-        if not self.api_key:
-            raise ValueError("Planet API key required. Set PLANET_API_KEY env var.")
-        
-        # Planet Labs API implementation
-        # This is a placeholder - actual implementation would use Planet's API
-        raise NotImplementedError("Planet Labs API integration not yet implemented")
-    
-    def _get_cache_path(self, lat: float, lon: float, 
-                       zoom: int, width: int, height: int) -> Path:
-        """Generate cache file path for given parameters."""
-        cache_key = f"{lat:.6f}_{lon:.6f}_{zoom}_{width}x{height}.png"
-        return self.cache_dir / cache_key
 
 
-def create_satellite_fetcher(provider_name: str = "google_maps",
-                            api_key: Optional[str] = None,
-                            cache_dir: Optional[str] = "cache/satellite_images") -> SatelliteImageFetcher:
-    """
-    Factory function to create satellite image fetcher.
-    
-    Args:
-        provider_name: Name of provider ("google_maps", "mapbox", "openstreetmap")
-        api_key: API key (or from env var)
-        cache_dir: Cache directory path
-        
-    Returns:
-        SatelliteImageFetcher instance
-    """
+# ================================================================
+# FACTORY
+# ================================================================
+
+def create_satellite_fetcher(
+    provider: str = "esri",
+    api_key: Optional[str] = None
+) -> SatelliteImageFetcher:
+
+    provider = provider.lower().strip()
+
     provider_map = {
         "esri": SatelliteProvider.ESRI,
+        "google": SatelliteProvider.GOOGLE_MAPS,
         "google_maps": SatelliteProvider.GOOGLE_MAPS,
         "mapbox": SatelliteProvider.MAPBOX,
+        "osm": SatelliteProvider.OPENSTREETMAP,
         "openstreetmap": SatelliteProvider.OPENSTREETMAP,
         "planet": SatelliteProvider.PLANET
     }
-    
-    provider = provider_map.get(provider_name.lower())
-    if not provider:
-        raise ValueError(f"Unknown provider: {provider_name}. Choose from: {list(provider_map.keys())}")
-    
-    return SatelliteImageFetcher(provider=provider, api_key=api_key, cache_dir=cache_dir)
 
+    if provider not in provider_map:
+
+        raise ValueError(
+            f"Unknown satellite provider: {provider}"
+        )
+
+    return SatelliteImageFetcher(
+        provider=provider_map[provider],
+        api_key=api_key
+    )

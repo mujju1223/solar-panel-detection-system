@@ -8,10 +8,11 @@ __pycache__/
 dist/
 build/
 
-# Virtual Environment
+# Virtual environments
 venv/
 env/
 ENV/
+.venv/
 
 # IDE
 .vscode/
@@ -22,25 +23,38 @@ ENV/
 # Jupyter
 .ipynb_checkpoints/
 
-# Model files (large) - Keep trained model
-!models/yolov8_solar/weights/best.pt  # Keep only the final trained model
+# Model files
 *.pt
 *.pth
 *.h5
 *.pkl
 
-# Data (large files)
+# Keep final YOLO model
+!models/yolov8_solar/weights/best.pt
+
+# Large solar datasets
+data/solar/datasets/
+data/solar/merged_solar_dataset/
+data/solar/*.zip
+solar_yolo_dataset.zip
+
+# Large image data
 data/**/*.jpg
 data/**/*.png
 data/**/*.jpeg
 data/**/*.tif
 data/**/*.tiff
-!data/sample_data/*.csv  # Keep sample CSV files
-!data/sample_data/*.xlsx  # Keep sample Excel files
-!data/sample_data/*.json  # Keep sample JSON files
+
+# Keep sample data
+!data/sample_data/*.csv
+!data/sample_data/*.xlsx
+!data/sample_data/*.json
+
+# Uploaded satellite images
+data/input/uploads/
 
 # Outputs
-outputs/**/*
+outputs/*
 !outputs/.gitkeep
 !outputs/README.md
 
@@ -51,28 +65,21 @@ runs/
 # Cache
 *.cache
 .cache/
-cache/satellite_images/**/*
+cache/satellite_images/
 !cache/.gitkeep
 
 # Logs
 *.log
 logs/
 
-# OS
-.DS_Store
-Thumbs.db
-
-# Uploads
-data/input/uploads/*
-
-# Old dataset folders (can be removed)
+# Old datasets
 Solar_Panel.v*/
-
-# Virtual Environment (additional patterns)
-.venv/
 
 # Temporary files
 *.tmp
 *.bak
 *~
 
+# OS
+.DS_Store
+Thumbs.db

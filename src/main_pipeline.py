@@ -44,10 +44,10 @@ class SolarAnalysisPipeline:
         )
         
         self.detector = SolarPanelDetector(
-            model_path=self.config['model']['yolo_model_path'],
+            model_path=self.config['model']['mask_rcnn_model_path'],
             device=self.config['model']['device'],
             confidence_threshold=self.config['model']['confidence_threshold'],
-            iou_threshold=self.config['model']['iou_threshold']
+            num_classes=self.config['model']['num_classes']
         )
         
         self.quantifier = SolarQuantifier(

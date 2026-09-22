@@ -1,7 +1,7 @@
 model:
-  yolo_model_path: models\yolov8_solar\weights\best.pt
-  confidence_threshold: 0.25
-  iou_threshold: 0.45
+  mask_rcnn_model_path: models/yolov8_solar/weights/best.pt
+  confidence_threshold: 0.5
+  num_classes: 2  # background (0), solar_panel (1)
   device: auto
 detection:
   buffer_meters: 20
@@ -10,7 +10,7 @@ detection:
 quantification:
   watts_per_sqm: 190
   meters_per_pixel: 0.3
-  min_panel_area_sqm: 1.0
+  min_panel_area_sqm: 0.3
 qc:
   min_resolution: 100
   max_cloud_fraction: 0.4

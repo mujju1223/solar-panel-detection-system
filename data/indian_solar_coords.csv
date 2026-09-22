@@ -1,0 +1,101 @@
+site_id,lat,lon,has_solar,state,description
+IND_001,23.2599,77.4126,1,Madhya Pradesh,Rewa Ultra Mega Solar Park
+IND_002,23.2610,77.4145,1,Madhya Pradesh,Rewa Solar Park block 2
+IND_003,23.2580,77.4100,1,Madhya Pradesh,Rewa Solar Park block 3
+IND_004,27.1767,73.3167,1,Rajasthan,Bhadla Solar Park
+IND_005,27.1800,73.3200,1,Rajasthan,Bhadla Phase II
+IND_006,27.1750,73.3150,1,Rajasthan,Bhadla Phase III
+IND_007,27.1720,73.3080,1,Rajasthan,Bhadla Phase IV
+IND_008,23.5120,75.0870,1,Rajasthan,Neemuch Solar Park
+IND_009,26.8467,73.0219,1,Rajasthan,Jodhpur rooftop industrial
+IND_010,26.9124,75.7873,1,Rajasthan,Jaipur rooftop commercial
+IND_011,28.6139,77.2090,0,Delhi,New Delhi residential (no solar)
+IND_012,28.6200,77.2150,1,Delhi,Delhi rooftop solar installation
+IND_013,19.0760,72.8777,0,Maharashtra,Mumbai high-rise no solar
+IND_014,18.5204,73.8567,1,Maharashtra,Pune rooftop commercial solar
+IND_015,18.5300,73.8650,1,Maharashtra,Pune IT park solar
+IND_016,17.3850,78.4867,1,Telangana,Hyderabad commercial rooftop
+IND_017,17.3950,78.4900,1,Telangana,Hyderabad IT cluster solar
+IND_018,12.9716,77.5946,1,Karnataka,Bengaluru rooftop tech park
+IND_019,12.9800,77.6000,1,Karnataka,Bengaluru residential solar
+IND_020,12.9650,77.5900,0,Karnataka,Bengaluru old city no solar
+IND_021,13.0827,80.2707,1,Tamil Nadu,Chennai rooftop industrial
+IND_022,11.0168,76.9558,1,Tamil Nadu,Coimbatore textile factory solar
+IND_023,9.9312,76.2673,1,Kerala,Kochi rooftop commercial
+IND_024,22.5726,88.3639,0,West Bengal,Kolkata dense urban no solar
+IND_025,22.5800,88.3700,1,West Bengal,Kolkata industrial solar
+IND_026,23.0225,72.5714,1,Gujarat,Ahmedabad commercial solar
+IND_027,22.3072,73.1812,1,Gujarat,Vadodara industrial rooftop
+IND_028,21.1702,72.8311,1,Gujarat,Surat textile mill solar
+IND_029,21.1900,72.8400,1,Gujarat,Surat warehouse rooftop
+IND_030,23.7957,86.4304,1,Jharkhand,Dhanbad industrial solar
+IND_031,15.3173,75.7139,1,Karnataka,Dharwad rooftop solar
+IND_032,15.8497,74.4977,1,Karnataka,Belgaum rooftop
+IND_033,16.3067,80.4365,1,Andhra Pradesh,Vijayawada commercial solar
+IND_034,14.4426,79.9865,1,Andhra Pradesh,Nellore rooftop
+IND_035,16.5062,80.6480,1,Andhra Pradesh,Guntur solar installation
+IND_036,20.2961,85.8245,1,Odisha,Bhubaneswar rooftop commercial
+IND_037,21.1458,81.7179,1,Chhattisgarh,Raipur rooftop industrial
+IND_038,26.4499,80.3319,1,Uttar Pradesh,Kanpur industrial solar
+IND_039,25.3176,82.9739,1,Uttar Pradesh,Varanasi small rooftop
+IND_040,26.8467,80.9462,1,Uttar Pradesh,Lucknow commercial solar
+IND_041,30.7333,76.7794,1,Punjab,Chandigarh solar rooftop
+IND_042,31.1048,77.1734,1,Himachal Pradesh,Shimla residential solar
+IND_043,32.7266,74.8570,1,Jammu,Jammu residential rooftop
+IND_044,25.6106,85.1289,1,Bihar,Patna commercial solar
+IND_045,23.3441,85.3096,1,Jharkhand,Ranchi institutional solar
+IND_046,11.9416,79.8083,1,Tamil Nadu,Villupuram rural solar
+IND_047,10.7905,79.8478,1,Tamil Nadu,Thanjavur residential solar
+IND_048,8.7139,77.7567,1,Tamil Nadu,Tirunelveli solar park rooftop
+IND_049,8.5241,76.9366,1,Kerala,Thiruvananthapuram government solar
+IND_050,10.5276,76.2144,1,Kerala,Thrissur rooftop solar
+IND_051,24.5854,73.7125,1,Rajasthan,Udaipur rooftop solar
+IND_052,25.2138,75.8648,1,Rajasthan,Kota industrial solar
+IND_053,27.0238,74.2179,1,Rajasthan,Nagaur solar installation
+IND_054,28.0229,73.3119,1,Rajasthan,Bikaner solar farm rooftop
+IND_055,24.8829,74.6324,1,Rajasthan,Chittorgarh solar array
+IND_056,22.7199,75.8577,1,Madhya Pradesh,Indore commercial solar
+IND_057,23.1765,79.9470,1,Madhya Pradesh,Jabalpur rooftop
+IND_058,24.5362,81.3032,1,Madhya Pradesh,Rewa residential area
+IND_059,21.8974,82.1674,1,Madhya Pradesh,Bilaspur rooftop
+IND_060,20.0094,73.7898,1,Maharashtra,Nashik solar farm
+IND_061,19.9975,74.7410,1,Maharashtra,Aurangabad industrial
+IND_062,18.0014,76.3014,1,Maharashtra,Solapur solar installation
+IND_063,16.8910,74.3630,1,Maharashtra,Kolhapur rooftop solar
+IND_064,17.6868,75.9064,1,Karnataka,Gulbarga rooftop
+IND_065,13.3379,77.1173,1,Karnataka,Tumkur solar rooftop
+IND_066,12.2958,76.6394,1,Karnataka,Mysuru factory solar
+IND_067,12.3375,76.6145,1,Karnataka,Mysuru industrial area
+IND_068,13.9299,75.5681,1,Karnataka,Shimoga rooftop solar
+IND_069,14.1499,76.9558,1,Karnataka,Chitradurga solar installation
+IND_070,15.1394,76.9214,1,Karnataka,Bellary solar farm area
+IND_071,17.6868,83.2185,1,Andhra Pradesh,Visakhapatnam port solar
+IND_072,18.4386,79.1288,1,Telangana,Karimnagar rooftop
+IND_073,17.9784,79.5941,1,Telangana,Warangal commercial solar
+IND_074,16.9891,82.2475,1,Andhra Pradesh,Rajahmundry solar
+IND_075,14.6819,77.5937,1,Andhra Pradesh,Anantapur solar park area
+IND_076,27.4728,94.9120,1,Assam,Dibrugarh rooftop
+IND_077,26.1445,91.7362,1,Assam,Guwahati commercial solar
+IND_078,24.8170,93.9368,1,Manipur,Imphal rooftop solar
+IND_079,25.5788,91.8933,1,Meghalaya,Shillong solar installation
+IND_080,23.1645,92.9376,1,Mizoram,Aizawl rooftop
+IND_081,29.9457,78.1642,1,Uttarakhand,Haridwar industrial solar
+IND_082,30.3165,78.0322,1,Uttarakhand,Dehradun rooftop solar
+IND_083,29.3830,79.4304,1,Uttarakhand,Haldwani factory solar
+IND_084,28.6692,77.4538,1,Uttar Pradesh,Noida IT park solar
+IND_085,28.5672,77.3210,1,Uttar Pradesh,Greater Noida solar
+IND_086,28.4595,77.0266,1,Haryana,Gurugram IT campus solar
+IND_087,28.4089,77.3178,1,Uttar Pradesh,Faridabad rooftop
+IND_088,29.0588,76.0856,1,Haryana,Rohtak industrial solar
+IND_089,29.9904,76.9659,1,Haryana,Karnal rooftop commercial
+IND_090,30.6942,76.8606,1,Punjab,Ludhiana factory solar
+IND_091,31.6340,74.8723,1,Punjab,Amritsar rooftop solar
+IND_092,30.9010,75.8573,1,Punjab,Jalandhar industrial solar
+IND_093,30.3544,76.3869,1,Punjab,Patiala rooftop
+IND_094,29.1500,75.7269,1,Haryana,Hisar solar installation
+IND_095,28.8955,76.5945,1,Haryana,Jhajjar rooftop
+IND_096,21.2514,81.6296,1,Chhattisgarh,Bhilai steel plant solar
+IND_097,20.9374,82.1501,1,Chhattisgarh,Bilaspur commercial solar
+IND_098,21.2787,83.8732,1,Odisha,Sambalpur rooftop
+IND_099,20.4625,85.8830,1,Odisha,Cuttack rooftop solar
+IND_100,19.8135,85.8312,1,Odisha,Puri beach town solar
