@@ -33,3 +33,6 @@ scikit-image>=0.21.0  # For SSIM image comparison
 
 # Data collection pipeline (src/data_collection.py)
 roboflow>=1.1.0  # Download public datasets from Roboflow Universe
+# Web deployment
+Flask>=3.0.0
+gunicorn>=21.2.0
