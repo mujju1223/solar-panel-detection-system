@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Solar Panel Detection System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(229, 231, 235, 0.5);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .gradient-bg {
+            background: linear-gradient(135deg, #eff6ff 0%, #f3e8ff 100%);
+        }
+        .stat-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        #loader { display: none; }
+        .pulse-blob {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .5; }
+        }
+        .custom-file-upload {
+            border: 2px dashed #d1d5db;
+            transition: border-color 0.3s;
+        }
+        .custom-file-upload:hover { border-color: #3b82f6; }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen text-gray-800">
+
+    <!-- Header -->
+    <header class="bg-white/80 backdrop-blur-md sticky top-0 z-50 border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold shadow-lg">
+                    <i class="fa-solid fa-solar-panel"></i>
+                </div>
+                <h1 class="text-xl font-bold text-gray-900">Solar<span class="gradient-text">Detect AI</span></h1>
+            </div>
+            <div class="flex items-center gap-4 text-sm font-medium">
+                <div id="system-status" class="flex items-center gap-2 text-gray-600 bg-gray-100 px-3 py-1.5 rounded-full">
+                    <i class="fa-solid fa-circle-notch fa-spin text-gray-400"></i> Checking system...
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Input Section -->
+            <div class="lg:col-span-4 space-y-6">
+                <div class="glass-panel rounded-2xl p-6">
+                    <h2 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-location-crosshairs text-blue-500"></i> Location Setup
+                    </h2>
+                    
+                    <form id="analyze-form" class="space-y-5">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Sample ID (Optional)</label>
+                            <input type="text" id="sample_id" placeholder="e.g., SITE_101" 
+                                class="w-full rounded-lg border-gray-300 border px-4 py-2.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Latitude *</label>
+                                <input type="number" step="any" id="lat" required placeholder="37.4419" 
+                                    class="w-full rounded-lg border-gray-300 border px-4 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Longitude *</label>
+                                <input type="number" step="any" id="lon" required placeholder="-122.1430" 
+                                    class="w-full rounded-lg border-gray-300 border px-4 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Upload Imagery (Optional)</label>
+                            <div class="custom-file-upload rounded-xl p-4 text-center cursor-pointer bg-gray-50 hover:bg-blue-50/50" onclick="document.getElementById('image').click()">
+                                <input type="file" id="image" class="hidden" accept="image/*">
+                                <i class="fa-solid fa-cloud-arrow-up text-2xl text-gray-400 mb-2"></i>
+                                <p class="text-sm text-gray-600 font-medium">Click to upload custom image</p>
+                                <p class="text-xs text-gray-400 mt-1">Leave empty to auto-fetch satellite data</p>
+                            </div>
+                            <div id="file-name" class="text-xs text-blue-600 mt-2 font-medium hidden"></div>
+                        </div>
+
+                        <button type="submit" id="submit-btn" 
+                            class="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-semibold py-3 px-4 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-microchip"></i> Run Analysis
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div class="lg:col-span-8">
+                <div class="glass-panel rounded-2xl p-6 h-full min-h-[500px] flex flex-col relative overflow-hidden">
+                    
+                    <!-- Loading Overlay -->
+                    <div id="loader" class="absolute inset-0 bg-white/90 backdrop-blur-sm z-10 flex flex-col items-center justify-center">
+                        <div class="relative w-24 h-24">
+                            <div class="absolute inset-0 border-4 border-blue-200 rounded-full"></div>
+                            <div class="absolute inset-0 border-4 border-blue-600 rounded-full border-t-transparent animate-spin"></div>
+                            <i class="fa-solid fa-satellite absolute inset-0 m-auto text-2xl text-blue-600 flex items-center justify-center pulse-blob"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-gray-800 mt-6">Analyzing Imagery</h3>
+                        <p class="text-sm text-gray-500 mt-2">Fetching data and running YOLOv8 pipeline...</p>
+                    </div>
+
+                    <!-- Empty State -->
+                    <div id="empty-state" class="flex-1 flex flex-col items-center justify-center text-center px-4 py-12">
+                        <div class="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mb-4 shadow-inner">
+                            <i class="fa-solid fa-map-location-dot text-3xl text-blue-400"></i>
+                        </div>
+                        <h3 class="text-xl font-bold text-gray-800 mb-2">Awaiting Coordinates</h3>
+                        <p class="text-gray-500 max-w-sm">Enter latitude/longitude to auto-fetch satellite imagery and detect solar panels automatically.</p>
+                    </div>
+
+                    <!-- Results Content -->
+                    <div id="results-content" class="hidden flex-col h-full">
+                        <div class="flex items-center justify-between mb-6">
+                            <h2 class="text-xl font-bold text-gray-900 flex items-center gap-2">
+                                <i class="fa-solid fa-chart-pie text-purple-500"></i> Analysis Complete
+                            </h2>
+                            <div id="res-status-badge" class="px-4 py-1.5 rounded-full text-sm font-bold shadow-sm"></div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                            <!-- Image Display -->
+                            <div class="bg-gray-100 rounded-xl overflow-hidden border border-gray-200 relative group aspect-square flex items-center justify-center">
+                                <img id="res-image" src="" alt="Detected Panels" class="max-w-full max-h-full object-contain">
+                                <div class="absolute top-3 left-3 bg-black/60 backdrop-blur-sm text-white text-xs px-2 py-1 rounded">
+                                    <i class="fa-solid fa-camera text-blue-300 mr-1"></i> <span id="res-source"></span>
+                                </div>
+                            </div>
+                            
+                            <!-- Metrics Cards -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 content-start">
+                                <div class="stat-card bg-white border border-gray-100 rounded-xl p-4 shadow-sm">
+                                    <div class="text-sm text-gray-500 font-medium mb-1"><i class="fa-solid fa-solar-panel text-blue-500 mr-1"></i> Panel Count</div>
+                                    <div class="text-3xl font-bold text-gray-900" id="res-count">0</div>
+                                </div>
+                                <div class="stat-card bg-white border border-gray-100 rounded-xl p-4 shadow-sm">
+                                    <div class="text-sm text-gray-500 font-medium mb-1"><i class="fa-solid fa-ruler-combined text-green-500 mr-1"></i> Est. Area</div>
+                                    <div class="text-3xl font-bold text-gray-900"><span id="res-area">0</span><span class="text-lg text-gray-400 font-normal ml-1">m²</span></div>
+                                </div>
+                                <div class="stat-card bg-white border border-gray-100 rounded-xl p-4 shadow-sm">
+                                    <div class="text-sm text-gray-500 font-medium mb-1"><i class="fa-solid fa-bolt text-yellow-500 mr-1"></i> Capacity</div>
+                                    <div class="text-3xl font-bold text-gray-900"><span id="res-capacity">0</span><span class="text-lg text-gray-400 font-normal ml-1">kW</span></div>
+                                </div>
+                                <div class="stat-card bg-white border border-gray-100 rounded-xl p-4 shadow-sm">
+                                    <div class="text-sm text-gray-500 font-medium mb-1"><i class="fa-solid fa-bullseye text-purple-500 mr-1"></i> Confidence</div>
+                                    <div class="text-3xl font-bold text-gray-900"><span id="res-conf">0</span><span class="text-lg text-gray-400 font-normal ml-1">%</span></div>
+                                </div>
+                                
+                                <div class="col-span-1 sm:col-span-2 mt-2">
+                                    <h4 class="text-xs uppercase tracking-wider font-bold text-gray-500 mb-2">QC Notes</h4>
+                                    <div id="res-notes" class="flex flex-wrap gap-2"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Actions -->
+                        <div class="mt-auto pt-4 border-t border-gray-100 flex justify-end gap-3">
+                            <a id="res-download-json" href="#" target="_blank" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center gap-2">
+                                <i class="fa-solid fa-file-code"></i> Raw JSON
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Error State -->
+                    <div id="error-state" class="hidden flex-1 flex-col items-center justify-center text-center px-4 py-12">
+                        <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mb-4 text-red-500 text-2xl">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-gray-900 mb-2">Analysis Failed</h3>
+                        <p id="error-msg" class="text-red-600 text-sm max-w-md bg-red-50 p-3 rounded-lg border border-red-100"></p>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- History Section -->
+        <div class="glass-panel rounded-2xl p-6 overflow-hidden">
+            <h2 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left text-gray-500"></i> Recent Detections
+            </h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-50/50 text-gray-500 text-xs uppercase tracking-wider border-y border-gray-100">
+                            <th class="p-4 font-semibold">Sample ID</th>
+                            <th class="p-4 font-semibold">Coordinates</th>
+                            <th class="p-4 font-semibold">Result</th>
+                            <th class="p-4 font-semibold">Capacity</th>
+                            <th class="p-4 font-semibold">QC Status</th>
+                            <th class="p-4 font-semibold text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-body" class="text-sm divide-y divide-gray-100">
+                        <tr>
+                            <td colspan="6" class="p-8 text-center text-gray-400">No history available yet.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // Check Status
+        fetch('/api/status')
+            .then(r => r.json())
+            .then(data => {
+                const statusEl = document.getElementById('system-status');
+                if (data.status === 'ready') {
+                    statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-green-500"></i> System Ready`;
+                } else {
+                    statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-yellow-500"></i> Model Missing`;
+                }
+            }).catch(() => {
+                document.getElementById('system-status').innerHTML = `<i class="fa-solid fa-xmark text-red-500"></i> Offline`;
+            });
+
+        // File input UI update
+        const imageInput = document.getElementById('image');
+        const fileNameDisplay = document.getElementById('file-name');
+        imageInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                fileNameDisplay.textContent = `Selected: ${e.target.files[0].name}`;
+                fileNameDisplay.classList.remove('hidden');
+            } else {
+                fileNameDisplay.classList.add('hidden');
+            }
+        });
+
+        // Load History
+        const loadHistory = () => {
+            fetch('/api/history')
+                .then(r => r.json())
+                .then(data => {
+                    const tbody = document.getElementById('history-body');
+                    if (data.length === 0) return;
+                    
+                    tbody.innerHTML = '';
+                    data.forEach(item => {
+                        const statusColor = item.has_solar ? 'text-green-600 bg-green-50 border-green-200' : 'text-gray-600 bg-gray-50 border-gray-200';
+                        const qcColor = item.qc_status === 'VERIFIABLE' ? 'text-blue-600 bg-blue-50' : 'text-red-600 bg-red-50';
+                        
+                        tbody.innerHTML += `
+                            <tr class="hover:bg-gray-50/50 transition-colors">
+                                <td class="p-4 font-medium text-gray-900">${item.sample_id}</td>
+                                <td class="p-4 text-gray-600 text-xs">${item.lat.toFixed(5)}, ${item.lon.toFixed(5)}</td>
+                                <td class="p-4">
+                                    <span class="px-2.5 py-1 rounded text-xs font-semibold border ${statusColor}">
+                                        ${item.has_solar ? `${item.panel_count} Panels` : 'No Panels'}
+                                    </span>
+                                </td>
+                                <td class="p-4 text-gray-700 font-medium">${item.area_sqm > 0 ? item.capacity_kw.toFixed(1) + ' kW' : '-'}</td>
+                                <td class="p-4">
+                                    <span class="px-2.5 py-1 rounded text-xs font-semibold ${qcColor}">
+                                        ${item.qc_status.replace('_', ' ')}
+                                    </span>
+                                </td>
+                                <td class="p-4 text-right">
+                                    <a href="/api/download/${item.sample_id}" class="text-blue-600 hover:text-blue-800 p-2" title="Download JSON">
+                                        <i class="fa-solid fa-download"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                });
+        };
+        loadHistory();
+
+        // Form Submit
+        document.getElementById('analyze-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // UI State updates
+            document.getElementById('loader').style.display = 'flex';
+            document.getElementById('empty-state').classList.add('hidden');
+            document.getElementById('results-content').classList.add('hidden');
+            document.getElementById('error-state').classList.add('hidden');
+            
+            const formData = new FormData();
+            formData.append('lat', document.getElementById('lat').value);
+            formData.append('lon', document.getElementById('lon').value);
+            if (document.getElementById('sample_id').value) {
+                formData.append('sample_id', document.getElementById('sample_id').value);
+            }
+            if (imageInput.files.length > 0) {
+                formData.append('image', imageInput.files[0]);
+            }
+
+            try {
+                const response = await fetch('/api/analyze', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                document.getElementById('loader').style.display = 'none';
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to analyze imagery.');
+                }
+
+                // Populate Results
+                document.getElementById('results-content').classList.remove('hidden');
+                document.getElementById('results-content').classList.add('flex');
+                
+                // Image
+                document.getElementById('res-image').src = data.overlay_image_b64;
+                document.getElementById('res-source').textContent = (data.image_metadata?.source || 'Satellite').replace('_', ' ');
+
+                // Badges and text
+                const badge = document.getElementById('res-status-badge');
+                if (data.has_solar) {
+                    badge.className = 'px-4 py-1.5 rounded-full text-sm font-bold shadow-sm bg-green-100 text-green-700 border border-green-200';
+                    badge.innerHTML = '<i class="fa-solid fa-check-circle mr-1"></i> Panels Detected';
+                } else {
+                    badge.className = 'px-4 py-1.5 rounded-full text-sm font-bold shadow-sm bg-gray-100 text-gray-700 border border-gray-200';
+                    badge.innerHTML = '<i class="fa-solid fa-minus-circle mr-1"></i> No Panels Found';
+                }
+
+                // Metrics
+                document.getElementById('res-count').textContent = data.panel_count_est;
+                document.getElementById('res-area').textContent = data.pv_area_sqm_est.toFixed(1);
+                document.getElementById('res-capacity').textContent = data.capacity_kw_est.toFixed(1);
+                document.getElementById('res-conf').textContent = (data.confidence * 100).toFixed(1);
+
+                // Notes
+                const notesContainer = document.getElementById('res-notes');
+                notesContainer.innerHTML = '';
+                if (data.qc_notes && data.qc_notes.length > 0) {
+                    data.qc_notes.forEach(note => {
+                        const isPos = data.qc_status === 'VERIFIABLE';
+                        const colorClass = isPos ? 'bg-blue-50 text-blue-700 border-blue-100' : 'bg-red-50 text-red-700 border-red-100';
+                        notesContainer.innerHTML += `<span class="px-2.5 py-1 text-xs font-medium border rounded ${colorClass}">${note}</span>`;
+                    });
+                } else {
+                    notesContainer.innerHTML = `<span class="text-xs text-gray-400 italic">No specific notes</span>`;
+                }
+
+                // Download Link
+                document.getElementById('res-download-json').href = `/api/download/${data.sample_id}`;
+
+                // Reload history
+                loadHistory();
+
+            } catch (err) {
+                document.getElementById('loader').style.display = 'none';
+                document.getElementById('error-state').classList.remove('hidden');
+                document.getElementById('error-state').classList.add('flex');
+                document.getElementById('error-msg').textContent = err.message;
+            }
+        });
+    </script>
+</body>
+</html>

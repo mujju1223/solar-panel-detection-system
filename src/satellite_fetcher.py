@@ -601,7 +601,7 @@ class SatelliteImageFetcher:
             # ----------------------------------------------------
 
             print(
-                "✓ Valid ESRI satellite imagery "
+                "[*] Valid ESRI satellite imagery "
                 f"found at zoom {current_zoom}"
             )
 

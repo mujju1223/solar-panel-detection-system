@@ -178,7 +178,7 @@ class SolarAnalysisPipeline:
                     image_path = self.image_fetcher.image_dir / f"{sample_id}.png"
                     from PIL import Image as PILImage
                     PILImage.fromarray(satellite_img).save(image_path)
-                    print(f"  ✓ Fetched and saved to {image_path.name}")
+                    print(f"  [*] Fetched and saved to {image_path.name}")
                     image_path = str(image_path)  # Convert Path to string
             else:
                 raise ValueError("Either image_path or image_dir must be provided")
@@ -361,7 +361,7 @@ class SolarAnalysisPipeline:
                 "detection": {
                     "boxes": detection_results.get('boxes', []),
                     "confidences": detection_results.get('confidences', []),
-                    "mean_confidence": float(np.mean(detection_results.get('confidences', [0.0]))),
+                    "mean_confidence": float(np.mean(detection_results.get('confidences') or [0.0])),
                     "image_shape": detection_results.get('image_shape')
                 },
                 "quantification": {
