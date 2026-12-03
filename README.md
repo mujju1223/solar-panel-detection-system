@@ -509,6 +509,9 @@ For issues or questions:
 ## 👥 Authors
 
 [Rajavardhan S G]
+[Mujahid Nadaf]
+[Rehan Patel]
+
 
 ---
 
